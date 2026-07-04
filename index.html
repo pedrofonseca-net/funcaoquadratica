@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Função Quadrática — o quadro-negro interativo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board:#17321f;
+    --board-2:#1e3f27;
+    --board-edge:#0e2216;
+    --chalk:#f2ede0;
+    --chalk-dim:#c9cdbf;
+    --chalk-yellow:#eec94a;
+    --chalk-coral:#ec7a5c;
+    --chalk-blue:#7fb2d9;
+    --wood:#5b3a29;
+    --wood-dark:#432a1d;
+    --radius:10px;
+    --serif-hand:'Kalam', cursive;
+    --sans:'Space Grotesk', sans-serif;
+    --mono:'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--board);
+    background-image:
+      radial-gradient(ellipse at 20% 10%, rgba(255,255,255,0.03), transparent 40%),
+      radial-gradient(ellipse at 80% 60%, rgba(255,255,255,0.025), transparent 45%);
+    color:var(--chalk);
+    font-family:var(--sans);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .frame{
+    border-top:14px solid var(--wood);
+    border-bottom:22px solid var(--wood-dark);
+  }
+  a{color:var(--chalk-yellow);}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px;}
+
+  /* subtle chalk dust */
+  .dust{position:fixed;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:screen;z-index:0;
+    background-image:radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,.15) 0, transparent 60%),
+                      radial-gradient(1px 1px at 70% 80%, rgba(255,255,255,.12) 0, transparent 60%),
+                      radial-gradient(1.5px 1.5px at 40% 60%, rgba(255,255,255,.1) 0, transparent 60%),
+                      radial-gradient(1px 1px at 85% 15%, rgba(255,255,255,.12) 0, transparent 60%);
+  }
+
+  header.top{
+    padding:18px 0;
+    position:sticky;top:0;z-index:20;
+    background:linear-gradient(var(--board-edge), rgba(23,50,31,.85) 80%, transparent);
+    backdrop-filter:blur(2px);
+  }
+  header.top .wrap{display:flex;align-items:center;justify-content:space-between;}
+  .brand{font-family:var(--serif-hand);font-size:1.5rem;color:var(--chalk-yellow);letter-spacing:.5px;}
+  nav.mainnav{display:flex;gap:22px;font-size:.86rem;flex-wrap:wrap;}
+  nav.mainnav a{color:var(--chalk-dim);text-decoration:none;border-bottom:1px dashed transparent;padding-bottom:2px;}
+  nav.mainnav a:hover{color:var(--chalk-yellow);border-color:var(--chalk-yellow);}
+
+  /* HERO */
+  .hero{padding:56px 0 40px;position:relative;z-index:1;}
+  .eyebrow{
+    font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--chalk-coral);margin-bottom:10px;
+  }
+  h1.title{
+    font-family:var(--serif-hand);
+    font-weight:700;
+    font-size:clamp(2.4rem,5.5vw,4.2rem);
+    line-height:1.05;
+    margin:0 0 14px;
+    color:var(--chalk);
+    text-shadow:0 0 18px rgba(242,237,224,.08);
+  }
+  h1.title em{color:var(--chalk-yellow);font-style:normal;}
+  .lede{max-width:640px;color:var(--chalk-dim);font-size:1.05rem;}
+
+  .hero-grid{
+    display:grid;grid-template-columns:1.15fr .85fr;gap:28px;margin-top:34px;align-items:start;
+  }
+  @media (max-width:860px){ .hero-grid{grid-template-columns:1fr;} }
+
+  .board-panel{
+    background:var(--board-2);
+    border:1px solid rgba(242,237,224,.12);
+    border-radius:var(--radius);
+    padding:16px;
+    box-shadow:inset 0 0 40px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.3);
+  }
+  canvas{display:block;width:100%;height:auto;border-radius:6px;}
+  #heroCanvas{background:radial-gradient(ellipse at 30% 20%, #1c3f27, #142a1b 75%);}
+
+  .controls{display:flex;flex-direction:column;gap:16px;}
+  .slider-row{display:flex;flex-direction:column;gap:4px;}
+  .slider-row .lbl{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.84rem;color:var(--chalk-dim);}
+  .slider-row .lbl b{color:var(--chalk-yellow);font-weight:600;}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:4px;
+    background:linear-gradient(90deg, rgba(236,122,92,.5), rgba(127,178,217,.5));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;
+    background:var(--chalk-yellow);border:2px solid var(--board-edge);cursor:pointer;
+    box-shadow:0 0 6px rgba(238,201,74,.6);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:18px;height:18px;border-radius:50%;background:var(--chalk-yellow);border:2px solid var(--board-edge);cursor:pointer;
+  }
+
+  .readout-panel{
+    margin-top:6px;
+    background:var(--board);
+    border:1px solid rgba(242,237,224,.1);
+    border-radius:var(--radius);
+    padding:16px 18px;
+    font-family:var(--mono);
+    font-size:.88rem;
+  }
+  .readout-panel .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed rgba(242,237,224,.08);}
+  .readout-panel .row:last-child{border-bottom:none;}
+  .readout-panel .row span:last-child{color:var(--chalk-blue);}
+  .readout-panel .row.warn span:last-child{color:var(--chalk-coral);}
+
+  /* SECTIONS */
+  section{padding:52px 0;position:relative;z-index:1;}
+  section.divider-top{border-top:1px dashed rgba(242,237,224,.12);}
+  h2.sec-title{
+    font-family:var(--serif-hand);font-size:clamp(1.7rem,3vw,2.3rem);color:var(--chalk-yellow);
+    margin:0 0 6px;
+  }
+  .sec-tag{font-family:var(--mono);font-size:.75rem;color:var(--chalk-coral);text-transform:uppercase;letter-spacing:.12em;margin-bottom:4px;}
+  p{color:var(--chalk-dim);max-width:760px;}
+  strong{color:var(--chalk);}
+
+  .formula{
+    font-family:var(--mono);
+    background:var(--board-2);
+    border-left:3px solid var(--chalk-yellow);
+    border-radius:0 8px 8px 0;
+    padding:14px 18px;
+    margin:18px 0;
+    color:var(--chalk);
+    font-size:1.05rem;
+    display:inline-block;
+  }
+  .formula sup{color:var(--chalk-coral);}
+
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+  @media (max-width:860px){ .grid-2, .grid-3{grid-template-columns:1fr;} }
+
+  .card{
+    background:var(--board-2);border:1px solid rgba(242,237,224,.1);border-radius:var(--radius);
+    padding:20px;
+  }
+  .card h3{font-family:var(--serif-hand);font-size:1.3rem;margin:0 0 8px;color:var(--chalk);}
+  .card h3 span{color:var(--chalk-coral);}
+  .card p{margin:0;font-size:.94rem;}
+
+  /* concavity mini illustration */
+  .mini-parab{width:100%;height:110px;display:block;margin-top:10px;}
+
+  /* worked example */
+  .example{
+    background:var(--board-2);
+    border:1px solid rgba(242,237,224,.12);
+    border-radius:var(--radius);
+    padding:22px 24px;
+    margin:26px 0;
+  }
+  .example .ex-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;}
+  .example .ex-num{font-family:var(--serif-hand);font-size:1.6rem;color:var(--chalk-coral);}
+  .example h3{font-family:var(--sans);font-weight:600;font-size:1.1rem;margin:0;color:var(--chalk);}
+  .steps{font-family:var(--mono);font-size:.92rem;color:var(--chalk-dim);margin:14px 0;}
+  .steps .step{padding:6px 0;border-bottom:1px dashed rgba(242,237,224,.08);}
+  .steps .step:last-child{border-bottom:none;}
+  .steps .step .tag{color:var(--chalk-blue);margin-right:8px;}
+  .steps .step .res{color:var(--chalk-yellow);}
+  .example-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+  @media (max-width:760px){ .example-layout{grid-template-columns:1fr;} }
+
+  table.sign-table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.9rem;margin-top:14px;}
+  table.sign-table th, table.sign-table td{border:1px solid rgba(242,237,224,.15);padding:8px 10px;text-align:center;}
+  table.sign-table th{color:var(--chalk-yellow);background:rgba(238,201,74,.06);}
+  table.sign-table td{color:var(--chalk-dim);}
+
+  .apps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:20px;}
+  @media (max-width:860px){ .apps-grid{grid-template-columns:1fr;} }
+  figure{margin:0;}
+  figure img{width:100%;border-radius:8px;display:block;filter:saturate(.9) brightness(.92);border:1px solid rgba(242,237,224,.15);}
+  figcaption{font-family:var(--mono);font-size:.78rem;color:var(--chalk-dim);margin-top:8px;}
+
+  .summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:20px;}
+  @media (max-width:760px){ .summary-grid{grid-template-columns:1fr;} }
+  .summary-grid .formula{width:100%;margin:0;}
+
+  footer{padding:40px 0 60px;text-align:center;color:var(--chalk-dim);font-size:.85rem;position:relative;z-index:1;}
+  footer .brand{display:block;margin-bottom:6px;}
+
+  .quiz{background:var(--board-2);border:1px solid rgba(242,237,224,.12);border-radius:var(--radius);padding:22px 24px;margin-top:24px;}
+  .quiz label{display:block;font-family:var(--mono);font-size:.92rem;color:var(--chalk-dim);margin:10px 0 4px;}
+  .quiz input[type=text]{
+    width:140px;background:var(--board);border:1px solid rgba(242,237,224,.2);border-radius:6px;
+    color:var(--chalk);font-family:var(--mono);padding:8px 10px;
+  }
+  .quiz button{
+    margin-top:14px;background:var(--chalk-yellow);color:var(--board-edge);border:none;border-radius:6px;
+    padding:9px 18px;font-family:var(--sans);font-weight:600;cursor:pointer;
+  }
+  .quiz button:hover{opacity:.9;}
+  #quizFeedback{margin-top:12px;font-family:var(--mono);font-size:.9rem;}
+</style>
+</head>
+<body>
+<div class="dust"></div>
+<div class="frame">
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Pedro H. Fonseca nº 27</div>
+    <nav class="mainnav">
+      <a href="#intro">O que é</a>
+      <a href="#coeficientes">Coeficientes</a>
+      <a href="#raizes">Raízes</a>
+      <a href="#vertice">Vértice</a>
+      <a href="#exemplos">Exemplos</a>
+      <a href="#aplicacoes">Aplicações</a>
+      <a href="#resumo">Resumo</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero wrap" id="intro">
+  <div class="eyebrow">Matemática · Ensino Fundamental e Médio</div>
+  <h1 class="title">A função <em>quadrática</em><br>desenhada à giz.</h1>
+  <p class="lede">Toda parábola nasce da mesma frase: <strong>y = ax² + bx + c</strong>. Mexa nos coeficientes abaixo
+  e veja, em tempo real, como a curva se abre, sobe, desce e cruza o eixo x.</p>
+
+  <div class="hero-grid">
+    <div class="board-panel">
+      <canvas id="heroCanvas" width="640" height="440"></canvas>
+    </div>
+    <div class="controls">
+      <div class="slider-row">
+        <div class="lbl"><span>coeficiente <b>a</b> (concavidade / abertura)</span><span id="aVal">1.0</span></div>
+        <input type="range" id="aSlider" min="-3" max="3" step="0.1" value="1">
+      </div>
+      <div class="slider-row">
+        <div class="lbl"><span>coeficiente <b>b</b> (inclinação / deslocamento)</span><span id="bVal">0.0</span></div>
+        <input type="range" id="bSlider" min="-8" max="8" step="0.5" value="0">
+      </div>
+      <div class="slider-row">
+        <div class="lbl"><span>coeficiente <b>c</b> (ponto onde cruza o eixo y)</span><span id="cVal">0.0</span></div>
+        <input type="range" id="cSlider" min="-8" max="8" step="0.5" value="-3">
+      </div>
+
+      <div class="readout-panel" id="readout">
+        <div class="row"><span>f(x) =</span><span id="funcText">x² − 3</span></div>
+        <div class="row"><span>Concavidade</span><span id="concText">para cima</span></div>
+        <div class="row"><span>Discriminante Δ</span><span id="deltaText">12</span></div>
+        <div class="row" id="rootsRow"><span>Raízes</span><span id="rootsText">x' = 1.73 · x'' = −1.73</span></div>
+        <div class="row"><span>Vértice</span><span id="vertexText">V(0, −3)</span></div>
+        <div class="row"><span>y quando x = 0</span><span id="yzeroText">−3</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="divider-top" id="definicao">
+  <div class="wrap">
+    <div class="sec-tag">Definição</div>
+    <h2 class="sec-title">O que é uma função quadrática?</h2>
+    <p>Uma <strong>função quadrática</strong> (ou função do 2º grau) é toda função <span style="font-family:var(--mono)">f: ℝ → ℝ</span>
+    que pode ser escrita na forma:</p>
+    <div class="formula">f(x) = a·x<sup>2</sup> + b·x + c, &nbsp; com a ≠ 0</div>
+    <p>Os números <strong>a</strong>, <strong>b</strong> e <strong>c</strong> são chamados de <strong>coeficientes</strong>.
+    A condição <span style="font-family:var(--mono)">a ≠ 0</span> é obrigatória — se <span style="font-family:var(--mono)">a = 0</span>,
+    o termo x² desaparece e a função passa a ser do 1º grau (uma reta), não mais uma parábola.
+    O gráfico de toda função quadrática é uma curva chamada <strong>parábola</strong>.</p>
+  </div>
+</section>
+
+<section class="divider-top" id="coeficientes">
+  <div class="wrap">
+    <div class="sec-tag">Anatomia da fórmula</div>
+    <h2 class="sec-title">O papel de cada coeficiente</h2>
+    <p>Cada coeficiente controla um aspecto diferente da parábola. Veja o efeito isolado de cada um:</p>
+    <div class="grid-3" style="margin-top:22px;">
+      <div class="card">
+        <h3><span>a</span> — concavidade e abertura</h3>
+        <p>Se <span style="font-family:var(--mono)">a &gt; 0</span>, a parábola abre para <strong>cima</strong> (tem ponto mínimo).
+        Se <span style="font-family:var(--mono)">a &lt; 0</span>, abre para <strong>baixo</strong> (tem ponto máximo).
+        Quanto maior o valor absoluto de a, mais "fechada" (estreita) fica a curva.</p>
+        <canvas class="mini-parab" id="miniA"></canvas>
+      </div>
+      <div class="card">
+        <h3><span>b</span> — inclinação inicial</h3>
+        <p>Junto com <strong>a</strong>, o coeficiente b desloca a posição do vértice para os lados.
+        Ele é a inclinação da reta tangente à parábola no ponto onde ela cruza o eixo y.</p>
+        <canvas class="mini-parab" id="miniB"></canvas>
+      </div>
+      <div class="card">
+        <h3><span>c</span> — termo independente</h3>
+        <p>É o valor de f(x) quando x = 0, ou seja, o ponto exato onde a parábola cruza o <strong>eixo y</strong>: o ponto (0, c).</p>
+        <canvas class="mini-parab" id="miniC"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="divider-top" id="raizes">
+  <div class="wrap">
+    <div class="sec-tag">Zeros da função</div>
+    <h2 class="sec-title">Raízes e a fórmula de Bhaskara</h2>
+    <p>As <strong>raízes</strong> (ou zeros) da função são os valores de x para os quais f(x) = 0 — ou seja,
+    os pontos onde a parábola toca ou cruza o eixo x. Elas são calculadas pela fórmula:</p>
+    <div class="formula">x = ( −b &plusmn; &radic;Δ ) / (2a) &nbsp;&nbsp;&nbsp; onde &nbsp; Δ = b<sup>2</sup> − 4ac</div>
+    <p>O valor de <strong>Δ (delta)</strong>, chamado <strong>discriminante</strong>, decide quantas raízes reais existem:</p>
+    <table class="sign-table">
+      <tr><th>Discriminante</th><th>Quantidade de raízes reais</th><th>O que acontece no gráfico</th></tr>
+      <tr><td>Δ &gt; 0</td><td>duas raízes distintas</td><td>a parábola cruza o eixo x em dois pontos</td></tr>
+      <tr><td>Δ = 0</td><td>uma raiz (dupla)</td><td>a parábola toca o eixo x em um único ponto (o vértice)</td></tr>
+      <tr><td>Δ &lt; 0</td><td>nenhuma raiz real</td><td>a parábola não toca o eixo x</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="divider-top" id="vertice">
+  <div class="wrap">
+    <div class="sec-tag">Ponto extremo</div>
+    <h2 class="sec-title">O vértice da parábola</h2>
+    <p>O <strong>vértice</strong> V(x<sub>v</sub>, y<sub>v</sub>) é o ponto mais baixo da parábola (quando a &gt; 0)
+    ou o ponto mais alto (quando a &lt; 0). Ele também marca o <strong>eixo de simetria</strong> da curva, a reta vertical
+    x = x<sub>v</sub> que divide a parábola em duas metades espelhadas.</p>
+    <div class="formula">x<sub>v</sub> = −b / (2a) &nbsp;&nbsp;&nbsp; y<sub>v</sub> = −Δ / (4a)</div>
+    <p>O valor de y<sub>v</sub> também representa o <strong>valor mínimo</strong> (se a &gt; 0) ou <strong>máximo</strong>
+    (se a &lt; 0) que a função pode assumir — muito usado em problemas de otimização, como veremos nas aplicações.</p>
+  </div>
+</section>
+
+<section class="divider-top" id="exemplos">
+  <div class="wrap">
+    <div class="sec-tag">Mão na massa</div>
+    <h2 class="sec-title">Exemplos resolvidos passo a passo</h2>
+    <p>Três funções, três discriminantes diferentes — para você ver as três situações possíveis na prática.</p>
+
+    <div class="example">
+      <div class="ex-head"><span class="ex-num">1</span><h3>f(x) = x² − 2x − 3 &nbsp;(Δ &gt; 0 → duas raízes)</h3></div>
+      <div class="example-layout">
+        <div class="steps">
+          <div class="step"><span class="tag">a, b, c</span> a = 1, b = −2, c = −3</div>
+          <div class="step"><span class="tag">Δ =</span> b² − 4ac = (−2)² − 4(1)(−3) = 4 + 12 = <span class="res">16</span></div>
+          <div class="step"><span class="tag">x =</span> (−b ± √Δ) / 2a = (2 ± 4) / 2</div>
+          <div class="step"><span class="tag">raízes</span> x' = 6/2 = <span class="res">3</span> &nbsp;e&nbsp; x'' = −2/2 = <span class="res">−1</span></div>
+          <div class="step"><span class="tag">x<sub>v</sub> =</span> −b/2a = 2/2 = <span class="res">1</span></div>
+          <div class="step"><span class="tag">y<sub>v</sub> =</span> −Δ/4a = −16/4 = <span class="res">−4</span></div>
+          <div class="step"><span class="tag">vértice</span> V(1, −4) — ponto mínimo, pois a &gt; 0</div>
+        </div>
+        <div class="board-panel"><canvas id="ex1Canvas" width="420" height="320"></canvas></div>
+      </div>
+    </div>
+
+    <div class="example">
+      <div class="ex-head"><span class="ex-num">2</span><h3>f(x) = x² − 4x + 4 &nbsp;(Δ = 0 → raiz dupla)</h3></div>
+      <div class="example-layout">
+        <div class="steps">
+          <div class="step"><span class="tag">a, b, c</span> a = 1, b = −4, c = 4</div>
+          <div class="step"><span class="tag">Δ =</span> (−4)² − 4(1)(4) = 16 − 16 = <span class="res">0</span></div>
+          <div class="step"><span class="tag">x =</span> (−b ± √0) / 2a = 4/2 = <span class="res">2</span> (raiz dupla)</div>
+          <div class="step"><span class="tag">x<sub>v</sub> =</span> −b/2a = 4/2 = <span class="res">2</span></div>
+          <div class="step"><span class="tag">y<sub>v</sub> =</span> −Δ/4a = 0/4 = <span class="res">0</span></div>
+          <div class="step"><span class="tag">vértice</span> V(2, 0) — a parábola apenas toca o eixo x</div>
+        </div>
+        <div class="board-panel"><canvas id="ex2Canvas" width="420" height="320"></canvas></div>
+      </div>
+    </div>
+
+    <div class="example">
+      <div class="ex-head"><span class="ex-num">3</span><h3>f(x) = −x² + 2x − 5 &nbsp;(Δ &lt; 0 → nenhuma raiz real)</h3></div>
+      <div class="example-layout">
+        <div class="steps">
+          <div class="step"><span class="tag">a, b, c</span> a = −1, b = 2, c = −5</div>
+          <div class="step"><span class="tag">Δ =</span> (2)² − 4(−1)(−5) = 4 − 20 = <span class="res">−16</span></div>
+          <div class="step"><span class="tag">raízes</span> não existem em ℝ, pois √Δ não é real</div>
+          <div class="step"><span class="tag">x<sub>v</sub> =</span> −b/2a = −2/−2 = <span class="res">1</span></div>
+          <div class="step"><span class="tag">y<sub>v</sub> =</span> −Δ/4a = 16/−4 = <span class="res">−4</span></div>
+          <div class="step"><span class="tag">vértice</span> V(1, −4) — ponto máximo, pois a &lt; 0, e a curva nunca toca o eixo x</div>
+        </div>
+        <div class="board-panel"><canvas id="ex3Canvas" width="420" height="320"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="divider-top" id="aplicacoes">
+  <div class="wrap">
+    <div class="sec-tag">Na vida real</div>
+    <h2 class="sec-title">Onde a parábola aparece fora do caderno</h2>
+    <p>Funções quadráticas modelam qualquer fenômeno com aceleração constante ou com um ponto ótimo de máximo/mínimo.</p>
+    <div class="apps-grid">
+      <figure>
+        <img id="imgProjetil" alt="Trajetória parabólica de um projétil lançado obliquamente">
+        <figcaption><strong>Lançamento oblíquo.</strong> A trajetória de uma bola de futebol, uma flecha ou um projétil segue
+        uma parábola: h(t) = −g/2·t² + v₀·t + h₀. O ponto mais alto é o vértice da função.</figcaption>
+      </figure>
+      <figure>
+        <img id="imgPonte" alt="Cabo suspenso em formato de parábola em uma ponte pênsil">
+        <figcaption><strong>Engenharia.</strong> Cabos de pontes suspensas e antenas parabólicas usam a curva porque ela
+        concentra forças (ou sinais) em um único ponto: o foco da parábola.</figcaption>
+      </figure>
+      <figure>
+        <img id="imgLucro" alt="Gráfico de lucro em função do preço, com pico em formato de parábola">
+        <figcaption><strong>Economia.</strong> Se o lucro L(p) de um produto depende do preço p, ele costuma ser modelado
+        por uma parábola com concavidade para baixo — e o vértice indica o <em>preço que maximiza o lucro</em>.</figcaption>
+      </figure>
+    </div>
+
+    <div class="example" style="margin-top:34px;">
+      <div class="ex-head"><span class="ex-num">4</span><h3>Aplicação: maximizando o lucro</h3></div>
+      <p style="margin:0 0 12px;">Uma loja descobre que seu lucro mensal, em milhares de reais, segue
+      L(p) = −2p² + 40p − 150, onde p é o preço de venda em reais. Qual preço maximiza o lucro, e qual é esse lucro máximo?</p>
+      <div class="example-layout">
+        <div class="steps">
+          <div class="step"><span class="tag">a, b, c</span> a = −2, b = 40, c = −150</div>
+          <div class="step"><span class="tag">p<sub>v</sub> =</span> −b/2a = −40/−4 = <span class="res">10</span></div>
+          <div class="step"><span class="tag">L(10) =</span> −2(100) + 400 − 150 = −200 + 400 − 150 = <span class="res">50</span></div>
+          <div class="step"><span class="tag">conclusão</span> preço ideal: <span class="res">R$ 10</span>, lucro máximo: <span class="res">R$ 50 mil</span></div>
+        </div>
+        <div class="board-panel"><canvas id="ex4Canvas" width="420" height="320"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="divider-top" id="resumo">
+  <div class="wrap">
+    <div class="sec-tag">Cola rápida</div>
+    <h2 class="sec-title">Resumo das fórmulas</h2>
+    <div class="summary-grid">
+      <div class="formula">Forma geral: f(x) = ax² + bx + c &nbsp;(a ≠ 0)</div>
+      <div class="formula">Discriminante: Δ = b² − 4ac</div>
+      <div class="formula">Raízes (Bhaskara): x = (−b ± √Δ) / 2a</div>
+      <div class="formula">Vértice: x<sub>v</sub> = −b/2a &nbsp; y<sub>v</sub> = −Δ/4a</div>
+      <div class="formula">Concavidade: a &gt; 0 → mínimo · a &lt; 0 → máximo</div>
+      <div class="formula">Cruza eixo y em: (0, c)</div>
+    </div>
+
+    <div class="quiz">
+      <div class="sec-tag" style="margin-bottom:2px;">Teste rápido</div>
+      <h3 style="font-family:var(--serif-hand);color:var(--chalk);margin:4px 0 10px;font-size:1.3rem;">Calcule você mesmo</h3>
+      <p style="margin:0 0 4px;">Para f(x) = 2x² − 8x + 6, qual é o valor de x<sub>v</sub> (a abscissa do vértice)?</p>
+      <label for="quizInput">Sua resposta:</label>
+      <input type="text" id="quizInput" placeholder="ex: 2">
+      <button id="quizBtn">Conferir</button>
+      <div id="quizFeedback"></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span class="brand">Pedro H. Fonseca nº 27</span>
+  Feito com giz, canvas e um pouco de álgebra.
+</footer>
+
+</div><!-- /frame -->
+
+<script>
+// ---------- utilidades de plotagem ----------
+function drawParabola(canvas, a, b, c, opts){
+  opts = opts || {};
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // escolhe a escala com base no vértice e raízes para sempre enquadrar bem
+  const xv = -b/(2*a);
+  const yv = c - (b*b)/(4*a);
+  let xRange = opts.xRange || Math.max(8, Math.abs(xv)*2.4 + 4);
+  let candidates = [yv, a*Math.pow(xv+xRange,2)+b*(xv+xRange)+c, a*Math.pow(xv-xRange,2)+b*(xv-xRange)+c, c];
+  let yMax = Math.max(...candidates, 1);
+  let yMin = Math.min(...candidates, -1);
+  let yPad = (yMax-yMin)*0.15 || 2;
+  yMax += yPad; yMin -= yPad;
+
+  const xMin = xv - xRange, xMax = xv + xRange;
+  const padding = 34;
+  const plotW = W - padding*2, plotH = H - padding*2;
+
+  function toPx(x,y){
+    return [
+      padding + (x - xMin)/(xMax-xMin) * plotW,
+      padding + (1 - (y - yMin)/(yMax-yMin)) * plotH
+    ];
+  }
+
+  // grade
+  ctx.strokeStyle = 'rgba(242,237,224,0.08)';
+  ctx.lineWidth = 1;
+  const stepX = niceStep(xMax-xMin);
+  const stepY = niceStep(yMax-yMin);
+  for(let gx = Math.ceil(xMin/stepX)*stepX; gx<=xMax; gx+=stepX){
+    let [px] = toPx(gx,0);
+    ctx.beginPath(); ctx.moveTo(px,padding); ctx.lineTo(px,H-padding); ctx.stroke();
+  }
+  for(let gy = Math.ceil(yMin/stepY)*stepY; gy<=yMax; gy+=stepY){
+    let [,py] = toPx(0,gy);
+    ctx.beginPath(); ctx.moveTo(padding,py); ctx.lineTo(W-padding,py); ctx.stroke();
+  }
+
+  // eixos
+  ctx.strokeStyle = 'rgba(242,237,224,0.55)';
+  ctx.lineWidth = 1.4;
+  let [,pyAxis] = toPx(0,0);
+  if(pyAxis>=padding-2 && pyAxis<=H-padding+2){
+    ctx.beginPath(); ctx.moveTo(padding,pyAxis); ctx.lineTo(W-padding,pyAxis); ctx.stroke();
+  }
+  let [pxAxis] = toPx(0,0);
+  if(pxAxis>=padding-2 && pxAxis<=W-padding+2){
+    ctx.beginPath(); ctx.moveTo(pxAxis,padding); ctx.lineTo(pxAxis,H-padding); ctx.stroke();
+  }
+
+  // curva (efeito giz: leve textura pela dupla passada)
+  ctx.strokeStyle = opts.color || '#ec7a5c';
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  let first = true;
+  for(let px=padding; px<=W-padding; px++){
+    let x = xMin + (px-padding)/plotW * (xMax-xMin);
+    let y = a*x*x + b*x + c;
+    let [,py] = toPx(x,y);
+    if(first){ ctx.moveTo(px,py); first=false; } else { ctx.lineTo(px,py); }
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 0.25;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // raízes
+  const delta = b*b - 4*a*c;
+  ctx.fillStyle = '#eec94a';
+  if(delta > 0){
+    const r1 = (-b+Math.sqrt(delta))/(2*a);
+    const r2 = (-b-Math.sqrt(delta))/(2*a);
+    [r1,r2].forEach(r=>{
+      let [px,py] = toPx(r,0);
+      dot(ctx,px,py);
+    });
+  } else if(delta === 0){
+    let [px,py] = toPx(-b/(2*a),0);
+    dot(ctx,px,py);
+  }
+
+  // vértice
+  ctx.fillStyle = '#7fb2d9';
+  let [vx,vy] = toPx(xv,yv);
+  dot(ctx,vx,vy,5);
+
+  // y-intercept
+  ctx.fillStyle = '#f2ede0';
+  let [yx,yy] = toPx(0,c);
+  dot(ctx,yx,yy,4);
+
+  function dot(ctx,x,y,r){
+    ctx.beginPath();
+    ctx.arc(x,y,r||5,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function niceStep(range){
+  const raw = range/8;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw/mag;
+  let step;
+  if(norm < 1.5) step = 1;
+  else if(norm < 3) step = 2;
+  else if(norm < 7) step = 5;
+  else step = 10;
+  return step*mag;
+}
+
+// ---------- HERO interativo ----------
+const heroCanvas = document.getElementById('heroCanvas');
+const aSlider = document.getElementById('aSlider');
+const bSlider = document.getElementById('bSlider');
+const cSlider = document.getElementById('cSlider');
+const aVal = document.getElementById('aVal');
+const bVal = document.getElementById('bVal');
+const cVal = document.getElementById('cVal');
+
+function fmt(n){
+  if(Number.isInteger(n)) return n.toString();
+  return n.toFixed(2).replace(/\.00$/,'');
+}
+function termStr(coef, symbol){
+  if(coef===0) return '';
+  const sign = coef>0 ? ' + ' : ' − ';
+  const abs = Math.abs(coef);
+  const num = (abs===1 && symbol!=='') ? '' : fmt(abs);
+  return sign + num + symbol;
+}
+
+function updateHero(){
+  const a = parseFloat(aSlider.value);
+  const b = parseFloat(bSlider.value);
+  const c = parseFloat(cSlider.value);
+  aVal.textContent = fmt(a);
+  bVal.textContent = fmt(b);
+  cVal.textContent = fmt(c);
+
+  if(a===0){ aSlider.value = 0.1; return updateHero(); }
+
+  drawParabola(heroCanvas, a, b, c, {color:'#ec7a5c'});
+
+  let fx = (a===1?'':a===-1?'−':fmt(a)) + 'x²' + termStr(b,'x') + termStr(c,'');
+  fx = fx.replace(/^\s*\+\s*/,'').trim();
+  if(fx.startsWith('− ')) fx = '−'+fx.slice(2);
+  document.getElementById('funcText').textContent = fx || '0';
+
+  document.getElementById('concText').textContent = a>0 ? 'para cima (mínimo)' : 'para baixo (máximo)';
+
+  const delta = b*b - 4*a*c;
+  document.getElementById('deltaText').textContent = fmt(delta);
+
+  const rootsRow = document.getElementById('rootsRow');
+  const rootsText = document.getElementById('rootsText');
+  if(delta > 0){
+    const r1 = (-b+Math.sqrt(delta))/(2*a);
+    const r2 = (-b-Math.sqrt(delta))/(2*a);
+    rootsText.textContent = "x' = " + fmt(r1) + "  x'' = " + fmt(r2);
+    rootsRow.classList.remove('warn');
+  } else if(delta === 0){
+    rootsText.textContent = 'x = ' + fmt(-b/(2*a)) + ' (raiz dupla)';
+    rootsRow.classList.remove('warn');
+  } else {
+    rootsText.textContent = 'não existem em ℝ (Δ < 0)';
+    rootsRow.classList.add('warn');
+  }
+
+  const xv = -b/(2*a), yv = c - (b*b)/(4*a);
+  document.getElementById('vertexText').textContent = 'V(' + fmt(xv) + ', ' + fmt(yv) + ')';
+  document.getElementById('yzeroText').textContent = fmt(c);
+}
+[aSlider,bSlider,cSlider].forEach(s=>s.addEventListener('input', updateHero));
+updateHero();
+
+// ---------- mini ilustrações de coeficientes ----------
+function drawMini(canvas, curves){
+  const ctx = canvas.getContext('2d');
+  function resize(){
+    const w = canvas.clientWidth || 300;
+    canvas.width = w; canvas.height = 110;
+    render();
+  }
+  function render(){
+    const W=canvas.width,H=canvas.height;
+    ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle='rgba(242,237,224,0.25)';
+    ctx.beginPath(); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2); ctx.stroke();
+    curves.forEach(cv=>{
+      ctx.strokeStyle = cv.color;
+      ctx.lineWidth=2.4;
+      ctx.beginPath();
+      let first=true;
+      for(let px=0;px<=W;px++){
+        let x = (px-W/2)/ (W/8);
+        let y = cv.a*x*x + cv.b*x + cv.c;
+        let py = H/2 - y*10;
+        if(first){ctx.moveTo(px,py);first=false;} else {ctx.lineTo(px,py);}
+      }
+      ctx.stroke();
+    });
+  }
+  window.addEventListener('resize', resize);
+  resize();
+}
+drawMini(document.getElementById('miniA'), [
+  {a:1.4,b:0,c:0,color:'#ec7a5c'},
+  {a:-1.4,b:0,c:0,color:'#7fb2d9'},
+  {a:0.3,b:0,c:0,color:'#eec94a'},
+]);
+drawMini(document.getElementById('miniB'), [
+  {a:1,b:2.2,c:0,color:'#ec7a5c'},
+  {a:1,b:0,c:0,color:'#eec94a'},
+  {a:1,b:-2.2,c:0,color:'#7fb2d9'},
+]);
+drawMini(document.getElementById('miniC'), [
+  {a:1,b:0,c:1.5,color:'#ec7a5c'},
+  {a:1,b:0,c:0,color:'#eec94a'},
+  {a:1,b:0,c:-1.5,color:'#7fb2d9'},
+]);
+
+// ---------- exemplos resolvidos ----------
+drawParabola(document.getElementById('ex1Canvas'), 1, -2, -3, {color:'#ec7a5c'});
+drawParabola(document.getElementById('ex2Canvas'), 1, -4, 4, {color:'#7fb2d9'});
+drawParabola(document.getElementById('ex3Canvas'), -1, 2, -5, {color:'#eec94a'});
+drawParabola(document.getElementById('ex4Canvas'), -2, 40, -150, {color:'#ec7a5c', xRange:14});
+
+// ---------- imagens de aplicações ----------
+function svgDataUri(svg){ return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg); }
+
+document.getElementById('imgProjetil').src = svgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+  <rect width="400" height="240" fill="#152e1e"/>
+  <line x1="20" y1="210" x2="380" y2="210" stroke="#c9cdbf" stroke-width="2" opacity="0.4"/>
+  <path d="M 40 200 Q 200 20 360 200" stroke="#ec7a5c" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="2 10"/>
+  <circle cx="40" cy="200" r="7" fill="#eec94a"/>
+  <circle cx="200" cy="35" r="6" fill="#7fb2d9"/>
+  <circle cx="360" cy="200" r="7" fill="#eec94a"/>
+  <text x="200" y="20" fill="#f2ede0" font-family="monospace" font-size="12" text-anchor="middle">ponto mais alto = vértice</text>
+</svg>`);
+
+document.getElementById('imgPonte').src = svgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+  <rect width="400" height="240" fill="#152e1e"/>
+  <line x1="20" y1="200" x2="380" y2="200" stroke="#c9cdbf" stroke-width="3" opacity="0.5"/>
+  <rect x="40" y="60" width="10" height="140" fill="#c9cdbf" opacity="0.6"/>
+  <rect x="350" y="60" width="10" height="140" fill="#c9cdbf" opacity="0.6"/>
+  <path d="M 45 70 Q 200 210 355 70" stroke="#7fb2d9" stroke-width="4" fill="none"/>
+  <g stroke="#eec94a" stroke-width="1.5" opacity="0.8">
+    <line x1="90" y1="200" x2="90" y2="98"/>
+    <line x1="140" y1="200" x2="140" y2="145"/>
+    <line x1="190" y1="200" x2="190" y2="178"/>
+    <line x1="240" y1="200" x2="240" y2="178"/>
+    <line x1="290" y1="200" x2="290" y2="145"/>
+    <line x1="340" y1="200" x2="340" y2="98"/>
+  </g>
+</svg>`);
+
+document.getElementById('imgLucro').src = svgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+  <rect width="400" height="240" fill="#152e1e"/>
+  <line x1="30" y1="20" x2="30" y2="210" stroke="#c9cdbf" stroke-width="2" opacity="0.4"/>
+  <line x1="30" y1="210" x2="380" y2="210" stroke="#c9cdbf" stroke-width="2" opacity="0.4"/>
+  <path d="M 60 200 Q 205 30 350 200" stroke="#eec94a" stroke-width="4" fill="none"/>
+  <circle cx="205" cy="47" r="6" fill="#ec7a5c"/>
+  <text x="205" y="35" fill="#f2ede0" font-family="monospace" font-size="11" text-anchor="middle">lucro máximo</text>
+  <text x="205" y="225" fill="#c9cdbf" font-family="monospace" font-size="11" text-anchor="middle">preço (p)</text>
+</svg>`);
+
+// ---------- quiz ----------
+document.getElementById('quizBtn').addEventListener('click', function(){
+  const val = parseFloat(document.getElementById('quizInput').value.replace(',','.'));
+  const fb = document.getElementById('quizFeedback');
+  if(isNaN(val)){
+    fb.style.color = '#ec7a5c';
+    fb.textContent = 'Digite um número (dica: use a fórmula x_v = −b/2a).';
+    return;
+  }
+  if(Math.abs(val-2) < 0.01){
+    fb.style.color = '#eec94a';
+    fb.textContent = 'Isso mesmo! x_v = −(−8)/(2·2) = 8/4 = 2. ✓';
+  } else {
+    fb.style.color = '#ec7a5c';
+    fb.textContent = 'Ainda não. Refaça: a=2, b=−8 → x_v = −b/(2a) = 8/4.';
+  }
+});
+</script>
+</body>
+</html>
